@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Gift For You</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: carnival-cheerful, totally sincere-looking, then betrayal
+   IDEA: a premium lottery scratch card / gift voucher
+   PICTURE: the ticket itself, gold foil panel you scratch with a finger
+   COLOUR and TYPE: deep festive red ground, gold foil, cream ticket; Bowlby One + DM Sans
+   LAYOUT: one centred ticket, small title above, hint below */
+:root{color-scheme:light dark;--bg:light-dark(#b5121b,#5a070c);--ink:#fff7e8;--card:#fff7e8;--cardInk:#3a0a0d;--gold:#e9b93c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(circle at 50% 30%,rgba(255,255,255,.14),transparent 60%),var(--bg);color:var(--ink);font:16px/1.5 "DM Sans",system-ui,sans-serif;overflow-x:clip;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100dvh;padding:24px 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+h1{font:400 clamp(30px,7vw,48px)/1.05 "Bowlby One",sans-serif;text-align:center;margin:0 0 6px;text-wrap:balance;text-shadow:0 3px 0 rgba(0,0,0,.25)}
+.sub{text-align:center;margin:0 0 22px;font-size:17px;opacity:.92}
+.ticket{position:relative;width:min(400px,92vw);background:var(--card);color:var(--cardInk);border-radius:18px;padding:20px 20px 18px;box-shadow:0 18px 40px rgba(0,0,0,.35),inset 0 0 0 3px var(--gold),inset 0 0 0 7px var(--card),inset 0 0 0 8px #d9a62b}
+.ticket::before,.ticket::after{content:"";position:absolute;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--bg)}
+.ticket::before{left:-13px}.ticket::after{right:-13px}
+.row{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13px;letter-spacing:.02em}
+.row b{font:400 18px "Bowlby One",sans-serif;color:#b5121b}
+.zone{position:relative;margin:14px 0;aspect-ratio:1;border-radius:12px;overflow:hidden;background:repeating-conic-gradient(#fff2d6 0 15deg,#ffe7b5 0 30deg);user-select:none;-webkit-user-select:none}
+.prize{position:absolute;inset:0;display:grid;place-items:center;font-size:clamp(150px,52vw,230px);line-height:1}
+.prize span{transform:scale(.9);transition:transform .5s cubic-bezier(.3,1.8,.5,1)}
+.won .prize span{transform:scale(1.05) rotate(-6deg)}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;transition:opacity .6s}
+.won canvas{opacity:0;pointer-events:none}
+.foot{font-size:12px;text-align:center;opacity:.75}
+.hint{margin:18px 0 0;font-weight:600;text-align:center;min-height:3em;font-size:17px}
+.again{display:none;margin-top:6px;gap:10px;flex-wrap:wrap;justify-content:center}
+.won-page .again{display:flex}
+button{font:700 16px "DM Sans",sans-serif;min-height:44px;padding:0 20px;border-radius:999px;border:0;background:var(--gold);color:#3a0a0d;cursor:pointer;box-shadow:0 4px 0 #9c7514}
+button.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px currentColor}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+#conf{position:fixed;inset:0;pointer-events:none;width:100%;height:100%}
+</style>
+<h1 id="title">You've won a gift!</h1>
+<p class="sub" id="sub">Someone who cares about you sent this. Scratch to reveal it.</p>
+
+<div class="ticket" id="ticket">
+  <div class="row"><span>SPECIAL DELIVERY</span><b>★ 1 OF 1 ★</b></div>
+  <div class="zone" id="zone">
+    <div class="prize" aria-hidden="true"><span>🖕</span></div>
+    <canvas id="foil" aria-label="Scratch-off area. Drag to scratch."></canvas>
+  </div>
+  <div class="foot">No purchase necessary · Not redeemable for cash · Valid forever</div>
+</div>
+
+<p class="hint" id="hint">👆 Use your finger or mouse to scratch the gold</p>
+<div class="again">
+  <button id="share">Prank a friend</button>
+  <button class="ghost" id="reset">Scratch again</button>
+</div>
+<canvas id="conf"></canvas>
+
+<script>
+{
+const zone=document.getElementById('zone'),c=document.getElementById('foil'),x=c.getContext('2d');
+const hint=document.getElementById('hint'),title=document.getElementById('title'),sub=document.getElementById('sub');
+let done=false,down=false,last=null,strokes=0;
+
+function paint(){
+  const r=zone.getBoundingClientRect(),d=devicePixelRatio||1;
+  c.width=r.width*d;c.height=r.height*d;x.setTransform(d,0,0,d,0,0);
+  const w=r.width,h=r.height;
+  x.globalCompositeOperation='source-over';
+  const g=x.createLinearGradient(0,0,w,h);
+  g.addColorStop(0,'#b8892a');g.addColorStop(.3,'#f6d77a');g.addColorStop(.5,'#c99a33');g.addColorStop(.75,'#f9e39a');g.addColorStop(1,'#a87a1f');
+  x.fillStyle=g;x.fillRect(0,0,w,h);
+  // sparkle texture
+  for(let i=0;i<500;i++){x.fillStyle=`rgba(255,255,255,${Math.random()*.35})`;x.fillRect(Math.random()*w,Math.random()*h,1.5,1.5)}
+  x.fillStyle='rgba(90,55,5,.55)';x.textAlign='center';x.textBaseline='middle';
+  x.font=`400 ${Math.round(w*.09)}px "Bowlby One", sans-serif`;
+  x.fillText('SCRATCH',w/2,h/2-w*.06);x.fillText('HERE',w/2,h/2+w*.06);
+  x.font=`700 ${Math.round(w*.045)}px "DM Sans", sans-serif`;
+  x.fillText('✦ your surprise awaits ✦',w/2,h/2+w*.2);
+}
+
+function pos(e){const r=c.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+function scratch(p){
+  x.globalCompositeOperation='destination-out';
+  const rad=Math.max(18,c.clientWidth*.07);
+  x.lineWidth=rad*2;x.lineCap='round';x.lineJoin='round';
+  x.beginPath();x.moveTo((last||p).x,(last||p).y);x.lineTo(p.x,p.y);x.stroke();
+  x.beginPath();x.arc(p.x,p.y,rad,0,7);x.fill();
+  last=p;
+  if(++strokes%8===0)check();
+}
+function check(){
+  const d=x.getImageData(0,0,c.width,c.height).data;let clear=0,n=0;
+  for(let i=3;i<d.length;i+=64){n++;if(d[i]===0)clear++}
+  const pct=clear/n;
+  if(pct>.15&&pct<.5)hint.textContent='Ooh… keep going, it’s something BIG 🎁';
+  if(pct>=.5)reveal();
+}
+function reveal(){
+  if(done)return;done=true;
+  zone.classList.add('won');document.body.classList.add('won-page');
+  title.textContent='SURPRISE!';
+  sub.textContent='Your friend wanted you to have this. Specially. From the heart.';
+  hint.textContent='Gotcha 😜 Now pass it on.';
+  if(navigator.vibrate)try{navigator.vibrate([60,40,120])}catch(e){}
+  confetti();
+}
+
+c.addEventListener('pointerdown',e=>{if(done)return;down=true;last=null;c.setPointerCapture(e.pointerId);scratch(pos(e));e.preventDefault()});
+c.addEventListener('pointermove',e=>{if(down&&!done){scratch(pos(e));e.preventDefault()}});
+const up=()=>{if(down){down=false;last=null;check()}};
+c.addEventListener('pointerup',up);c.addEventListener('pointercancel',up);
+
+const confC=document.getElementById('conf'),cx=confC.getContext('2d');
+function confetti(){
+  confC.width=innerWidth;confC.height=innerHeight;
+  const cols=['#e9b93c','#fff7e8','#ff5a5f','#ffd23f','#3ec1d3'];
+  const ps=Array.from({length:160},()=>({x:innerWidth/2,y:innerHeight*.45,vx:(Math.random()-.5)*14,vy:-Math.random()*14-4,r:Math.random()*6+4,c:cols[Math.random()*cols.length|0],a:Math.random()*6,s:(Math.random()-.5)*.3}));
+  let t=0;
+  (function f(){
+    cx.clearRect(0,0,confC.width,confC.height);
+    for(const p of ps){p.vy+=.35;p.vx*=.99;p.x+=p.vx;p.y+=p.vy;p.a+=p.s;
+      cx.save();cx.translate(p.x,p.y);cx.rotate(p.a);cx.fillStyle=p.c;cx.fillRect(-p.r/2,-p.r/4,p.r,p.r/2);cx.restore()}
+    if(++t<220)requestAnimationFrame(f);else cx.clearRect(0,0,confC.width,confC.height);
+  })();
+}
+
+document.getElementById('reset').addEventListener('click',()=>{
+  done=false;strokes=0;zone.classList.remove('won');document.body.classList.remove('won-page');
+  title.textContent="You've won a gift!";sub.textContent='Someone who cares about you sent this. Scratch to reveal it.';
+  hint.textContent='👆 Use your finger or mouse to scratch the gold';paint();
+});
+document.getElementById('share').addEventListener('click',async()=>{
+  const b=document.getElementById('share');
+  try{await navigator.clipboard.writeText(location.href);b.textContent='Link copied!'}
+  catch(e){b.textContent='Copy the link from the address bar'}
+  setTimeout(()=>b.textContent='Prank a friend',2200);
+});
+
+(document.fonts?document.fonts.ready:Promise.resolve()).then(paint);
+paint();
+let rw=zone.clientWidth;
+const ro=new ResizeObserver(()=>{if(!done&&Math.abs(zone.clientWidth-rw)>2){rw=zone.clientWidth;paint()}});ro.observe(zone);
+}
+</script>
+</body>
+</html>
